@@ -45,7 +45,9 @@
     $asset = $release.assets | Where-Object { $_.name -like "*-setup.exe" } | Select-Object -First 1
     if (-not $asset) { throw "No installer found in the latest release." }
 
-    $file = Join-Path $env:TEMP $asset.name
+    $dir = Join-Path $env:TEMP ("code-runner-" + [guid]::NewGuid())
+    New-Item -ItemType Directory -Path $dir | Out-Null
+    $file = Join-Path $dir $asset.name
     Invoke-WebRequest $asset.browser_download_url -OutFile $file -UseBasicParsing
     Start-Process $file -ArgumentList "/S" -Wait
     Write-Host "Done! Open Code Runner from the Start menu." -ForegroundColor Green
