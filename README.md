@@ -40,11 +40,11 @@ For Java, name the main class `Main`.
 
 ## Shortcuts
 
-| Keys         | Action |
-| ------------ | ------ |
-| `Ctrl+Enter` | Run    |
-| `Ctrl+O`     | Open   |
-| `Ctrl+S`     | Save   |
+| Keys           | Action |
+| -------------- | ------ |
+| `Ctrl+Enter`   | Run    |
+| `Ctrl+O`       | Open   |
+| `Ctrl+Shift+s` | Save   |
 
 ## Build from source
 
