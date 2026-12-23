@@ -114,13 +114,24 @@ int main() {
   },
 };
 
+const draft = (() => {
+  try {
+    return JSON.parse(localStorage.getItem("draft")) ?? {};
+  } catch {
+    return {};
+  }
+})();
+
 export default function App() {
-  const [language, setLanguage] = useState("python");
-  const [codes, setCodes] = useState(() =>
-    Object.fromEntries(Object.entries(LANGS).map(([k, l]) => [k, l.starter]))
-  );
-  const [paths, setPaths] = useState({});
-  const [input, setInput] = useState("Dhaya");
+  const [language, setLanguage] = useState(draft.language ?? "python");
+  const [codes, setCodes] = useState(() => ({
+    ...Object.fromEntries(
+      Object.entries(LANGS).map(([k, l]) => [k, l.starter])
+    ),
+    ...draft.codes,
+  }));
+  const [paths, setPaths] = useState(draft.paths ?? {});
+  const [input, setInput] = useState(draft.input ?? "Dhaya");
   const [result, setResult] = useState({ status: "", output: "", ms: null });
   const [running, setRunning] = useState(false);
   const [editor, setEditor] = useState(null);
@@ -131,6 +142,9 @@ export default function App() {
       : "Midnight"
   );
   const statusRef = useRef(null);
+  const [installed, setInstalled] = useState({});
+  const [installing, setInstalling] = useState("");
+  const [note, setNote] = useState("");
   const [tab, setTab] = useState("test");
   const [active, setActive] = useState(0);
   const [split, setSplit] = useState(60);
@@ -155,6 +169,43 @@ export default function App() {
       show(status, rest.join("\n"));
     }
     setRunning(false);
+  };
+
+  const keepDraft = () =>
+    localStorage.setItem(
+      "draft",
+      JSON.stringify({ language, codes, paths, input })
+    );
+
+  useEffect(() => {
+    const timer = setTimeout(keepDraft, 500); // autosave
+    return () => clearTimeout(timer);
+  }, [language, codes, paths, input]);
+
+  const quickSave = async () => {
+    keepDraft();
+    setNote("✓ Saved");
+    setTimeout(() => setNote(""), 1500);
+  };
+
+  const check = (key) =>
+    invoke("check_lang", { language: key }).then((ok) =>
+      setInstalled((s) => ({ ...s, [key]: ok }))
+    );
+  useEffect(() => {
+    Object.keys(LANGS).forEach(check);
+  }, []);
+
+  const install = async (key) => {
+    setInstalling(key);
+    try {
+      await invoke("install_lang", { language: key });
+      setNote(`✓ ${LANGS[key].name} installed`);
+    } catch (e) {
+      setNote(String(e));
+    }
+    await check(key);
+    setInstalling("");
   };
 
   const openFile = async () => {
@@ -188,9 +239,12 @@ export default function App() {
   useEffect(() => {
     const onKey = (e) => {
       if (!e.ctrlKey) return;
-      const action = { o: openFile, s: saveFile, enter: run }[
-        e.key.toLowerCase()
-      ];
+      const key = e.key.toLowerCase();
+      const action = {
+        o: openFile,
+        s: e.shiftKey ? saveFile : quickSave,
+        enter: run,
+      }[key];
       if (!action) return;
       e.preventDefault();
       e.stopPropagation();
@@ -239,11 +293,15 @@ export default function App() {
         <div className="brand">
           <span className="logo">{"</>"}</span> Code Runner
         </div>
-        <button className="run" onClick={run} disabled={running}>
-          {running ? <span className="spin" /> : "▶"}{" "}
-          {running ? "Running" : "Run"}
-          <kbd>Ctrl ↵</kbd>
-        </button>
+        {running ? (
+          <button className="run stop" onClick={() => invoke("stop_run")}>
+            <span className="spin" /> Stop
+          </button>
+        ) : (
+          <button className="run" onClick={run}>
+            ▶ Run<kbd>Ctrl ↵</kbd>
+          </button>
+        )}
         <div className="tools">
           <select
             value={language}
@@ -365,9 +423,26 @@ export default function App() {
 
       <footer>
         <div ref={statusRef} />
-        <span>
-          {lang.name} · {path ?? "not saved"}
-        </span>
+        <span className="note">{note}</span>
+        <div className="langs">
+          {Object.entries(LANGS).map(([k, l]) =>
+            installed[k] === false ? (
+              <button
+                key={k}
+                disabled={!!installing}
+                onClick={() => install(k)}
+              >
+                {installing === k
+                  ? `Installing ${l.name}…`
+                  : `⬇ Install ${l.name}`}
+              </button>
+            ) : (
+              <span key={k}>
+                {installed[k] ? "●" : "○"} {l.name}
+              </span>
+            )
+          )}
+        </div>
       </footer>
     </div>
   );
